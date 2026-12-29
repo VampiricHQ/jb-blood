@@ -151,16 +151,13 @@ public final class CompilerInsight implements Disposable {
                         || request.input.stale().getAsBoolean() || editor.getCaretModel().getOffset() != offset
                         || !editor.getContentComponent().isFocusOwner()) return;
                 var lookup = LookupManager.getActiveLookup(editor);
-                if (lookup == null) {
-                    if (request.dot < 0) return;
-                    // A manual lookup with no immediate matches suppresses the normal typed-character
-                    // scheduler. Start an asynchronous popup without auto-inserting a single match.
-                    new CodeCompletionHandlerBase(CompletionType.BASIC, false, true, false)
-                        .invokeCompletion(project, editor, 0);
-                } else if (!lookup.isSelectionTouched() && CompletionService.getCompletionService().getCurrentCompletion()
-                        instanceof CompletionProgressIndicator process && process.getEditor() == editor) {
-                    process.scheduleRestart();
-                }
+                if (lookup == null && request.dot < 0) return;
+                if (lookup != null && (!lookup.isCompletion() || lookup.isSelectionTouched()
+                        || lookup.getEditor() != editor)) return;
+                // Refresh through the public handler. An asynchronous popup never
+                // auto-inserts a single match while the user is still typing.
+                new CodeCompletionHandlerBase(CompletionType.BASIC, false, true, false)
+                    .invokeCompletion(project, editor, 0);
             });
         } catch (IOException e) {
             LOG.debug("No compiler type available for this expression", e);

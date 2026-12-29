@@ -1,9 +1,8 @@
 package blood;
 
-import com.intellij.ide.plugins.PluginManagerCore;
 import com.intellij.openapi.application.ApplicationManager;
+import com.intellij.openapi.application.PathManager;
 import com.intellij.openapi.diagnostic.Logger;
-import com.intellij.openapi.extensions.PluginId;
 import com.intellij.openapi.progress.ProgressManager;
 
 import java.io.IOException;
@@ -25,23 +24,21 @@ final class CheckedTypes {
         private static final Path HELPER = locate();
 
         private static Path locate() {
-            if (ApplicationManager.getApplication() == null) return null;
-            var plugin = PluginManagerCore.getPlugin(PluginId.getId("dev.vampiric.blood"));
-            if (plugin == null) return null;
-            var path = plugin.getPluginPath().resolve("native/blood-insight");
+            if (ApplicationManager.getApplication() == null ||
+                    !supportsBundledChecker(System.getProperty("os.name"), System.getProperty("os.arch"))) return null;
+            // Resolve the sibling native directory only for our packaged lib/blood.jar.
+            var jar = PathManager.getJarForClass(CheckedTypes.class);
+            if (jar == null || !jar.endsWith("lib/blood.jar") || !Files.isRegularFile(jar)) return null;
+            var path = jar.getParent().resolveSibling("native").resolve("blood-insight");
             if (!Files.isRegularFile(path, LinkOption.NOFOLLOW_LINKS)
                     || !Files.isRegularFile(path.resolveSibling("std-store/sysroot.k2"))) return null;
             // Install Plugin from Disk can discard the executable mode in a ZIP.
             if (!Files.isExecutable(path) && !path.toFile().setExecutable(true, true)) return null;
             try {
-                var version = new ProcessBuilder(Server.executable(), "-V").redirectErrorStream(true).start();
-                try {
-                    if (!version.waitFor(3, TimeUnit.SECONDS)) return null;
-                    String installed = version.inputReader().readLine();
-                    return "blood 0.0.24 (store vintage #e480e909)".equals(installed) ? path : null;
-                } finally {
-                    if (version.isAlive()) version.destroyForcibly();
-                }
+                if (!"blood 0.0.24 (store vintage #e480e909)".equals(version(Server.executable()))) return null;
+                // The Linux loader can reject the executable on an older libc.
+                String bundled = version(path.toString());
+                return bundled != null && bundled.startsWith("blood 0.0.24 ") ? path : null;
             } catch (IOException e) {
                 LOG.debug("Unable to identify the Blood toolchain", e);
                 return null;
@@ -50,6 +47,22 @@ final class CheckedTypes {
                 return null;
             }
         }
+
+        private static String version(String executable) throws IOException, InterruptedException {
+            var process = new ProcessBuilder(executable, "-V").redirectErrorStream(true).start();
+            try {
+                if (!process.waitFor(3, TimeUnit.SECONDS) || process.exitValue() != 0) return null;
+                try (var output = process.inputReader()) {
+                    return output.readLine();
+                }
+            } finally {
+                if (process.isAlive()) process.destroyForcibly();
+            }
+        }
+    }
+
+    static boolean supportsBundledChecker(String os, String arch) {
+        return "Linux".equals(os) && ("amd64".equals(arch) || "x86_64".equals(arch));
     }
 
     static boolean available() { return Native.HELPER != null; }

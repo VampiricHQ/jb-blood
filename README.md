@@ -1,10 +1,10 @@
-# JB Blood 0.4.0
+# JB Blood 0.4.1
 
-Blood and Vampiric language support for the JetBrains platform. Built and tested with RubyMine 2026.3 (RM-263.8311.191) on Linux and Blood 0.0.24. The plugin requires build 263 or newer with the language and LSP modules. Other IDEs and operating systems are unverified.
+Blood and Vampiric language support for the JetBrains platform. Built and tested with RubyMine 2026.3 (RM-263.8311.191) on Linux and Blood 0.0.24. The plugin requires build 263 or newer with the language, execution and LSP modules. Other IDEs and operating systems are unverified.
 
 ## Install
 
-Build with `./build.sh` (see [Build and test](#build-and-test) for prerequisites), then use **Settings → Plugins → gear → Install Plugin from Disk** and choose `build/jb-blood.zip`. Restart the IDE and open a trusted local Blood project. This is a local build without a Marketplace update channel.
+Install [Blood](https://github.com/anomalyco/blood) separately. Download the plugin ZIP from [GitHub Releases](https://github.com/maplepreneur/jb-blood/releases) or [build it locally](#build-and-test). In the IDE, choose **Settings → Plugins → gear → Install Plugin from Disk** and select the ZIP. Restart the IDE and open a trusted local Blood project.
 
 The plugin looks for an absolute path in `BLOOD_EXECUTABLE`, then `~/.local/bin/blood`, then `blood` on the IDE's PATH. Set the environment before starting the IDE. Open the repository or workspace directory so sibling packages are available.
 
@@ -33,7 +33,7 @@ For a Vampiric example, open the framework workspace. In a server function takin
 
 ### Compiler types
 
-On Linux x86-64 with Blood 0.0.24 (store vintage `#e480e909`), JB Blood runs a bundled build of the Blood compiler against an unchanged snapshot of your editor buffers and project files. The helper exports expression and local types after Blood solves constraints, including contextual numeric types, closure parameters, conditional expressions and generic calls. Source ranges from the compiler use UTF-8 bytes. JB Blood converts them to the IDE’s UTF-16 offsets, including inside string interpolations.
+On Linux x86-64 with glibc 2.38 or newer and Blood 0.0.24 (store vintage `#e480e909`), JB Blood runs a bundled build of the Blood compiler against an unchanged snapshot of your editor buffers and project files. The helper exports expression and local types after Blood solves constraints, including contextual numeric types, closure parameters, conditional expressions and generic calls. Source ranges from the compiler use UTF-8 bytes. JB Blood converts them to the IDE’s UTF-16 offsets, including inside string interpolations.
 
 **Show Inferred Blood Type**, completion and field rename use these results. For example, in Vampiric’s `server/api.blood`, the compiler reports `vamp_web.ApiSchema` for `result` and `std.Vec<vamp_web.ApiEndpoint>` for `result.endpoints`. Select the whole expression to inspect a call or chain.
 
@@ -50,6 +50,12 @@ A shorthand may represent two symbols. For `Row { price }`, renaming the field t
 Project rename asks isolated Blood language servers to resolve the original and proposed references and runs a frozen, offline `blood check` on the proposed workspace. It requires a compiling project and locally available dependencies. Large projects can take tens of seconds. You can cancel during validation or in the preview. Changes to sources during preview, read-only targets, conflicting bindings or compiler failures abort the operation before edits are applied. The proposed edits go into IDE documents as one undoable command.
 
 Rename does not update references in other repositories, undeclared packages, generated consumers or strings used as dynamic lookups. Escaped identifiers and references Blood cannot uniquely resolve may require manual review. Review public API changes with downstream callers in mind.
+
+## License and support
+
+Maplepreneur publishes JB Blood under the [MIT license](LICENSE). The bundled Blood checker includes the upstream license, third-party notices and Unicode license in the ZIP’s `native` directory.
+
+[Report a problem](https://github.com/maplepreneur/jb-blood/issues) or email [email@maplepreneur.com](mailto:email@maplepreneur.com). Include the IDE build, Blood version, operating system and a minimal example that is safe to share.
 
 ## Build and test
 

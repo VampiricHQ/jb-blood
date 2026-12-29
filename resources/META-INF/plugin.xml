@@ -1,10 +1,35 @@
-<idea-plugin>
+<idea-plugin url="https://github.com/maplepreneur/jb-blood">
   <id>dev.vampiric.blood</id>
   <name>JB Blood</name>
-  <vendor>JB Blood contributors</vendor>
-  <version>0.4.0</version>
+  <vendor url="https://github.com/maplepreneur/jb-blood" email="email@maplepreneur.com">Maplepreneur</vendor>
+  <version>0.4.1</version>
   <idea-version since-build="263"/>
-  <description>Blood and Vampiric editing with live linting, compiler-backed type inference, project-wide rename, code formatting and Blood language server navigation.</description>
+  <description><![CDATA[
+    <p>Write Blood in RubyMine and other compatible JetBrains IDEs. Open a
+    <code>.blood</code> file to get syntax highlighting, live diagnostics and
+    navigation through the Blood language server.</p>
+    <ul>
+      <li>Complete fields and methods with inferred types, generic signatures and trait bounds.</li>
+      <li>Inspect the type of a binding or selected expression with <b>Show Inferred Blood Type</b>.</li>
+      <li>Rename symbols across workspace packages with a preview and one-step undo.</li>
+      <li>Reformat code and fix unused locals directly in the editor.</li>
+    </ul>
+    <p><b>Requirements</b> — Install <a href="https://github.com/anomalyco/blood">Blood</a>
+    separately and open a trusted local project. Put <code>blood</code> on the IDE’s PATH
+    or set <code>BLOOD_EXECUTABLE</code> to its absolute path before starting the IDE.</p>
+    <p>Tested in RubyMine 2026.3 with Blood 0.0.24. The bundled type checker requires
+    Linux x86-64 with glibc 2.38 or later and the matching Blood version. Other systems
+    use the installed compiler for type queries. Live lint, inference and rename
+    analyze temporary local copies that include unsaved Blood edits.</p>
+    <p><a href="https://github.com/maplepreneur/jb-blood#readme">Setup and usage</a>
+    · <a href="https://github.com/maplepreneur/jb-blood/issues">Report an issue</a></p>
+  ]]></description>
+  <change-notes><![CDATA[
+    <p>First Marketplace build. Includes live linting, semantic completion,
+    inferred types, formatting and workspace rename. Checks native tool compatibility
+    before starting the bundled checker.</p>
+  ]]></change-notes>
+  <depends>com.intellij.modules.execution</depends>
   <depends>com.intellij.modules.lang</depends>
   <depends>com.intellij.modules.lsp</depends>
   <extensions defaultExtensionNs="com.intellij">

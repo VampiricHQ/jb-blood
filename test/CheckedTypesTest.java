@@ -27,6 +27,12 @@ final class CheckedTypesTest {
         """;
 
     static void run(Project project, VirtualFile file) throws Exception {
+        if (!CheckedTypes.supportsBundledChecker("Linux", "amd64")
+                || !CheckedTypes.supportsBundledChecker("Linux", "x86_64")
+                || CheckedTypes.supportsBundledChecker("Linux", "aarch64")
+                || CheckedTypes.supportsBundledChecker("Mac OS X", "x86_64")
+                || CheckedTypes.supportsBundledChecker("Windows 11", "amd64"))
+            throw new AssertionError("Wrong native Blood checker platform");
         if (!CheckedTypes.available()) {
             if ("1".equals(System.getenv("JB_BLOOD_PORTABLE"))) return;
             throw new AssertionError("Missing bundled native Blood compiler");
