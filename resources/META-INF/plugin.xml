@@ -1,0 +1,32 @@
+<idea-plugin>
+  <id>dev.vampiric.blood</id>
+  <name>JB Blood</name>
+  <vendor>JB Blood contributors</vendor>
+  <version>0.4.0</version>
+  <idea-version since-build="263"/>
+  <description>Blood and Vampiric editing with live linting, compiler-backed type inference, project-wide rename, code formatting and Blood language server navigation.</description>
+  <depends>com.intellij.modules.lang</depends>
+  <depends>com.intellij.modules.lsp</depends>
+  <extensions defaultExtensionNs="com.intellij">
+    <fileType name="Blood" language="Blood" extensions="blood" implementationClass="blood.Blood" fieldName="INSTANCE"/>
+    <lang.parserDefinition language="Blood" implementationClass="blood.Syntax"/>
+    <lang.formatter language="Blood" implementationClass="blood.BloodFormat"/>
+    <lang.syntaxHighlighterFactory language="Blood" implementationClass="blood.Syntax$Colors"/>
+    <lang.commenter language="Blood" implementationClass="blood.Syntax$Comments"/>
+    <lang.braceMatcher language="Blood" implementationClass="blood.Syntax$Braces"/>
+    <completion.contributor language="Blood" implementationClass="blood.SemanticCompletion"/>
+    <typedHandler implementation="blood.SemanticCompletion$Dot"/>
+    <externalAnnotator language="Blood" implementationClass="blood.LiveLint"/>
+    <renameHandler implementation="blood.Rename"/>
+    <platform.lsp.integrationProvider implementation="blood.Server"/>
+  </extensions>
+  <actions>
+    <action id="Blood.ShowType" class="blood.ShowType" text="Show Inferred Blood Type">
+      <add-to-group group-id="ToolsMenu" anchor="last"/>
+      <add-to-group group-id="EditorPopupMenu" anchor="last"/>
+    </action>
+    <action id="Blood.Lint" class="blood.Lint" text="Lint Blood File">
+      <add-to-group group-id="ToolsMenu" anchor="last"/>
+    </action>
+  </actions>
+</idea-plugin>

@@ -1,0 +1,73 @@
+# JB Blood 0.4.0
+
+Blood and Vampiric language support for the JetBrains platform. Built and tested with RubyMine 2026.3 (RM-263.8311.191) on Linux and Blood 0.0.24. The plugin requires build 263 or newer with the language and LSP modules. Other IDEs and operating systems are unverified.
+
+## Install
+
+Build with `./build.sh` (see [Build and test](#build-and-test) for prerequisites), then use **Settings → Plugins → gear → Install Plugin from Disk** and choose `build/jb-blood.zip`. Restart the IDE and open a trusted local Blood project. This is a local build without a Marketplace update channel.
+
+The plugin looks for an absolute path in `BLOOD_EXECUTABLE`, then `~/.local/bin/blood`, then `blood` on the IDE's PATH. Set the environment before starting the IDE. Open the repository or workspace directory so sibling packages are available.
+
+## Edit Blood
+
+| Editor feature | How to use it |
+| --- | --- |
+| Navigation | Open a `.blood` file to start `blood lsp`. Use Go to Definition, Quick Documentation, symbols and folding where the IDE supports them. |
+| Diagnostics | Syntax and type errors come from Blood LSP. After a short pause, the external annotator adds lint findings to the editor. Hover over the underline for the rule and message. |
+| Quick fix | On an unused local, press **Alt+Enter** to prefix its name with an underscore. This is offered only for a unique, simple binding without a name conflict. |
+| Completion | Type a dot or press **Ctrl+Space**. The editor shows declarations immediately. Blood checks the receiver in the background and refines the member list, including concrete generic signatures and trait methods. Explicit completion also shows inferred local types when the bundled checker has checked the function. |
+| Inferred type | Place the caret on a binding or use, or select a whole expression. Choose **Tools → Show Inferred Blood Type** or the same action in the editor context menu. |
+| Rename | Place the caret on a declaration or use and choose **Refactor → Rename** (**Shift+F6**). Review the proposed workspace edits by file and line. **Ctrl+Z** undoes the whole rename. |
+| Formatting | **Code → Reformat Code** indents delimiters and normalizes common spacing. It preserves existing line breaks and literal contents. |
+| Full CLI output | **Tools → Lint Blood File** saves the active file and opens the Run window. Click a current-file location to jump to the warning. |
+
+Shortcuts above use the standard Linux keymap. The editor also supports line comments, paired braces and syntax highlighting inside string interpolations.
+
+For a Vampiric example, open the framework workspace. In a server function taking `req: http.Request`, try `req.hea`. In the same package, try `vamp_web.Req` for the adjacent web package's `RequestStatus`. In `server/api.blood`, ask for the inferred type of `result` in `api_schema`. To try the refactoring without modifying the project, start Rename on `request_status` in `web/request.blood`, enter a fresh name and cancel the preview.
+
+## Behavior and limits
+
+- Live lint runs for trusted local files under the project root. It waits 300 ms, overlays unsaved Blood sources and configuration on a temporary copy of the package or workspace, and runs a frozen, offline lint with an isolated store. It reads cached dependencies, skips symlinks and removes the temporary copy afterward. Loose files use a temporary scratch package.
+- One live lint process runs at a time. Stale results are dropped. A missing toolchain, uncached dependencies or exceeding a limit can leave the editor without lint findings. Limits are 20 seconds per process, 50,000 directory entries, 32 MiB of source and 8 MiB of output. Use the explicit lint action to diagnose a failing project.
+- The formatter uses native JetBrains blocks and leaves ambiguous spacing alone. IDE features are independent of which operations an MCP client exposes.
+
+### Compiler types
+
+On Linux x86-64 with Blood 0.0.24 (store vintage `#e480e909`), JB Blood runs a bundled build of the Blood compiler against an unchanged snapshot of your editor buffers and project files. The helper exports expression and local types after Blood solves constraints, including contextual numeric types, closure parameters, conditional expressions and generic calls. Source ranges from the compiler use UTF-8 bytes. JB Blood converts them to the IDE’s UTF-16 offsets, including inside string interpolations.
+
+**Show Inferred Blood Type**, completion and field rename use these results. For example, in Vampiric’s `server/api.blood`, the compiler reports `vamp_web.ApiSchema` for `result` and `std.Vec<vamp_web.ApiEndpoint>` for `result.endpoints`. Select the whole expression to inspect a call or chain.
+
+If a function is incomplete, the helper is unavailable or the installed compiler version differs, the plugin can query the installed `blood check --json --all-errors` with a uniquely named probe in an isolated copy. Only the diagnostic tied to the probe supplies a type. Your files and the editor’s language server never receive these probes.
+
+A new edit cancels the pending completion check. Incomplete syntax, a blocking error, a missing dependency or a change to the compiler's diagnostic format can prevent an answer. Show Inferred Blood Type reports when it has no result. Completion can still use the local declaration index and the toolchain's signature catalogs. The index covers the current package and direct dependencies with a limit of 512 files, 1 MB each and 16 MB total. Some members may be missing, particularly for generated code or dependencies without indexed signatures.
+
+### Rename scope
+
+The plugin follows references in the current Blood package or declared workspace members, including wildcard members, tests and string interpolations. Targets include functions, methods, constants, structs, enums, variants, fields and trait or service operations with their implementations. Renaming an entry function updates its exact package entry point. Comments and ordinary string contents stay intact.
+
+A shorthand may represent two symbols. For `Row { price }`, renaming the field to `cost` produces `Row { cost: price }`. Renaming the value to `cost` instead produces `Row { price: cost }`. Local bindings, parameters, closures, loops, destructuring and guarded patterns use a function-scoped check without a workspace preview.
+
+Project rename asks isolated Blood language servers to resolve the original and proposed references and runs a frozen, offline `blood check` on the proposed workspace. It requires a compiling project and locally available dependencies. Large projects can take tens of seconds. You can cancel during validation or in the preview. Changes to sources during preview, read-only targets, conflicting bindings or compiler failures abort the operation before edits are applied. The proposed edits go into IDE documents as one undoable command.
+
+Rename does not update references in other repositories, undeclared packages, generated consumers or strings used as dynamic lookups. Escaped identifiers and references Blood cannot uniquely resolve may require manual review. Review public API changes with downstream callers in mind.
+
+## Build and test
+
+Use Linux, Bash, zip, Python 3 and RubyMine with its bundled Java compiler. Set `IDE` to the RubyMine installation root if it differs from the default Toolbox location. The native build also uses Git, Blood 0.0.24 and a working native toolchain (tested with Clang).
+
+The first Linux x86-64 build clones [Blood v0.0.24](https://github.com/anomalyco/blood/tree/41b020de0f8213cccfbd1d538d937ca0eb4b9c1a) under `build/blood-src`, verifies the revision, and runs `native/prepare.py` on that private copy. The added hooks collect final types and `native/insight.blood` exports them through the private checker. The helper needs its own matching standard library store. Both are packaged with the upstream license and third-party notices. Allow several minutes and about 5 GiB of free space for the first build. Subsequent builds reuse `build/native` while the helper sources are unchanged.
+
+Use `JB_BLOOD_PORTABLE=1 ./build.sh` to skip the download and native build. This package uses the installed compiler’s diagnostic fallback and omits the native type table. Run `JB_BLOOD_PORTABLE=1 ./test.sh` to test that configuration.
+
+Tests need Blood and a licensed RubyMine. They use a separate IDE profile, temporarily link the local RubyMine license into it and remove that link on exit. The test starter only goes into the sandbox JAR.
+
+```sh
+./build.sh
+./test.sh
+./test-gui.sh
+VAMPIRIC_HOME=../vampiric-web ./test-gui.sh
+```
+
+The headless suite checks the IDE registrations, source highlighting, diagnostics, inferred types, completion, cross-package rename, preview cancellation, stale source detection, global undo and formatting. Graphical tests add a separate Sway display with Xwayland and wtype. They exercise the live language server, editor warnings changing and clearing, popup contents, insertion, typed-dot suggestions and inferred local types in the lookup and asynchronous compiler completion after a conditional expression. The optional Vampiric checks use a temporary copy of the framework sources and manifests. They expect the framework's dependencies to be cached locally.
+
+The effects fixture is adapted from Vampiric's examples/effects and intentionally contains an unused binding.

@@ -1,0 +1,63 @@
+/// Export the checker's settled types using the same source maps and slot
+/// presentations as Blood diagnostics. Only the private helper runs this hook.
+namespace blood.drive
+
+priv fn jb_graph(
+    mut cs: blood.query.QuerySession, mut cache: QueryDiagNameCache,
+    own: [QuerySlotTarget], g: blood.cfg.Cfg, pres: blood.Presentation,
+    base: u64, spans: [blood.ingest.ExprSpan], mut out: str,
+) needs { std.sys.Fs } {
+    let names = blood.drive_core.slot_names_of(.Some(pres.clone()))
+    let tried = Set.new<u64>()
+    for node in g.types.nodes {
+        if node is .Named { slot, .. } | .Variant { slot, .. } {
+            query_record_deep_slot(mut cs, mut cache, own, slot, mut tried, mut names.deep)
+        }
+    }
+    let spelled = Map.new<u64, str>()
+    for (eid, ty) in g.jb_expressions {
+        let index = blood.Ordinal.index(ty)
+        if eid.to_u64() >= spans.len() || index >= g.types.nodes.len() { continue }
+        let span = spans[eid.to_u64()]
+        if span.len == 0 { continue }
+        if !spelled.contains(index) {
+            let word = blood.drive_core.spell_ty(blood.detach_ty(g.types, ty), names) ?? continue
+            spelled.insert(index, word)
+        }
+        let word = spelled.get_view(index) ?? continue
+        let start = base + span.rel_lo.to_u64()
+        out.push("E\t$start\t${span.len}\t$word\n")
+    }
+    for local in g.locals.rows {
+        let slot = local.pres_local ?? continue
+        if slot.to_u64() >= pres.locals.len() || blood.Ordinal.index(local.ty) >= g.types.nodes.len() { continue }
+        let word = blood.drive_core.spell_ty(blood.detach_ty(g.types, local.ty), names) ?? continue
+        let name = pres.locals[slot.to_u64()]
+        if name.len() > 0 { out.push("L\t$base\t$slot\t$name\t$word\n") }
+    }
+}
+
+priv fn jb_insight(be: LspBackend, mut cs: blood.query.QuerySession, read: K2Read)
+    needs { std.os.Libc, std.sys.Fs } {
+    let cache = QueryDiagNameCache {}
+    let out = "JB-BLOOD-1\n"
+    for d in be.defs {
+        if d.is_upstream_std || !d.has_span || !be.uri_by_rel.contains_str(d.path) { continue }
+        let row = read.by_id.get_cloned(d.id) ?? continue
+        if row >= read.defs.len() || !read.defs[row].loaded { continue }
+        let core = lsp_load_checked_core(mut cs, d.id) ?? continue
+        let .Checked { cfg, ops, step_cfg, .. } = core.types else { continue }
+        let own = query_own_slot_targets(mut cs, d.id, .Access)
+        let rd = read.defs[row]
+        let context = read.sites.context(rd.name) ?? continue
+        let pres = context.pres
+        pres.name = d.display.clone()
+        pres.slots = query_slot_names(mut cs, mut cache, own.view_of())
+        out.push("D\t${d.span.lo}\t${d.span.hi}\n")
+        jb_graph(mut cs, mut cache, own.view_of(), cfg, pres, d.span.lo, rd.spans.view_of(), mut out)
+        for g in ops { jb_graph(mut cs, mut cache, own.view_of(), g, pres, d.span.lo, rd.spans.view_of(), mut out) }
+        if step_cfg is .Some(g) { jb_graph(mut cs, mut cache, own.view_of(), g, pres, d.span.lo, rd.spans.view_of(), mut out) }
+    }
+    out.push("JB-END\n")
+    let _ = try std.os.eprint(out)
+}
