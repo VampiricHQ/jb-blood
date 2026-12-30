@@ -4,7 +4,7 @@ Blood and Vampiric language support for the JetBrains platform. Built and tested
 
 ## Install
 
-Install [Blood](https://github.com/anomalyco/blood) separately. Download the plugin ZIP from [GitHub Releases](https://github.com/maplepreneur/jb-blood/releases) or [build it locally](#build-and-test). In the IDE, choose **Settings → Plugins → gear → Install Plugin from Disk** and select the ZIP. Restart the IDE and open a trusted local Blood project.
+Install [Blood](https://github.com/anomalyco/blood) separately. Download the plugin ZIP from [GitHub Releases](https://github.com/VampiricHQ/jb-blood/releases) or [build it locally](#build-and-test). In the IDE, choose **Settings → Plugins → gear → Install Plugin from Disk** and select the ZIP. Restart the IDE and open a trusted local Blood project.
 
 The plugin looks for an absolute path in `BLOOD_EXECUTABLE`, then `~/.local/bin/blood`, then `blood` on the IDE's PATH. Set the environment before starting the IDE. Open the repository or workspace directory so sibling packages are available.
 
@@ -55,7 +55,7 @@ Rename does not update references in other repositories, undeclared packages, ge
 
 Maplepreneur publishes JB Blood under the [MIT license](LICENSE). The bundled Blood checker includes the upstream license, third-party notices and Unicode license in the ZIP’s `native` directory.
 
-[Report a problem](https://github.com/maplepreneur/jb-blood/issues) or email [email@maplepreneur.com](mailto:email@maplepreneur.com). Include the IDE build, Blood version, operating system and a minimal example that is safe to share.
+[Report a problem](https://github.com/VampiricHQ/jb-blood/issues) or email [email@maplepreneur.com](mailto:email@maplepreneur.com). Include the IDE build, Blood version, operating system and a minimal example that is safe to share.
 
 ## Build and test
 

@@ -1,7 +1,7 @@
-<idea-plugin url="https://github.com/maplepreneur/jb-blood">
+<idea-plugin url="https://github.com/VampiricHQ/jb-blood">
   <id>dev.vampiric.blood</id>
   <name>JB Blood</name>
-  <vendor url="https://github.com/maplepreneur/jb-blood" email="email@maplepreneur.com">Maplepreneur</vendor>
+  <vendor url="https://github.com/VampiricHQ/jb-blood" email="email@maplepreneur.com">Maplepreneur</vendor>
   <version>0.4.1</version>
   <idea-version since-build="263"/>
   <description><![CDATA[
@@ -21,8 +21,8 @@
     Linux x86-64 with glibc 2.38 or later and the matching Blood version. Other systems
     use the installed compiler for type queries. Live lint, inference and rename
     analyze temporary local copies that include unsaved Blood edits.</p>
-    <p><a href="https://github.com/maplepreneur/jb-blood#readme">Setup and usage</a>
-    · <a href="https://github.com/maplepreneur/jb-blood/issues">Report an issue</a></p>
+    <p><a href="https://github.com/VampiricHQ/jb-blood#readme">Setup and usage</a>
+    · <a href="https://github.com/VampiricHQ/jb-blood/issues">Report an issue</a></p>
   ]]></description>
   <change-notes><![CDATA[
     <p>First Marketplace build. Includes live linting, semantic completion,
