@@ -139,6 +139,18 @@ final class ProjectSymbols implements LanguageClient {
         return declarations;
     }
 
+    String hover(Path file, String source, int at) throws IOException {
+        var point = StringUtil.offsetToLineColumn(source, at);
+        var doc = new TextDocumentIdentifier(file.toUri().toString());
+        var reply = await(service.hover(new HoverParams(doc, new Position(point.line, point.column))));
+        if (reply == null || reply.getContents() == null) return null;
+        var contents = reply.getContents();
+        if (contents.isRight()) return contents.getRight().getValue();
+        var result = new java.util.StringJoiner("\n");
+        for (var item : contents.getLeft()) result.add(item.isLeft() ? item.getLeft() : item.getRight().getValue());
+        return result.toString();
+    }
+
     Location definition(Path file, String source, int at) throws IOException {
         var point = StringUtil.offsetToLineColumn(source, at);
         var doc = new TextDocumentIdentifier(file.toUri().toString());

@@ -11,7 +11,7 @@ import java.util.regex.Pattern;
 
 /** Small error-tolerant declaration reader for source files and the toolchain's .sig format. */
 final class Declarations {
-    private static final Set<String> DEFINITIONS = Set.of("fn", "struct", "enum", "type", "const", "service", "trait", "layer");
+    static final Set<String> DEFINITIONS = Set.of("fn", "struct", "enum", "type", "const", "service", "trait", "layer");
 
     private static final Pattern IDENTIFIER = Pattern.compile("(?<![\\w.])[A-Za-z_][A-Za-z0-9_]*");
 

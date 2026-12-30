@@ -1,4 +1,4 @@
-# JB Blood 0.4.1
+# JB Blood 0.5.0
 
 Blood and Vampiric language support for the JetBrains platform. Built and tested with RubyMine 2026.3 (RM-263.8311.191) on Linux and Blood 0.0.24. The plugin requires build 263 or newer with the language, execution and LSP modules. Other IDEs and operating systems are unverified.
 
@@ -24,6 +24,27 @@ The plugin looks for an absolute path in `BLOOD_EXECUTABLE`, then `~/.local/bin/
 Shortcuts above use the standard Linux keymap. The editor also supports line comments, paired braces and syntax highlighting inside string interpolations.
 
 For a Vampiric example, open the framework workspace. In a server function taking `req: http.Request`, try `req.hea`. In the same package, try `vamp_web.Req` for the adjacent web package's `RequestStatus`. In `server/api.blood`, ask for the inferred type of `result` in `api_schema`. To try the refactoring without modifying the project, start Rename on `request_status` in `web/request.blood`, enter a fresh name and cancel the preview.
+
+## RubyMine MCP
+
+Enable the bundled MCP Server plugin, install JB Blood and restart RubyMine. Open a trusted local project, wait for indexing and reconnect the client to refresh its tool list. Clients with a fixed tool allowlist must enable the Blood tools separately. The editor and native indexes also work with MCP disabled.
+
+- `search_symbol` accepts short and qualified names such as `ready` and `effects.ready`. It indexes top-level declarations, including dotted function names and named tests.
+- `get_symbol_info` returns Blood compiler hover documentation at a declaration or use, even when the file has no open editor. Pass the one-based line and column from the search result.
+- `analyze_calls` supports `INCOMING_CALLS` and `OUTGOING_CALLS` for direct calls in the same Blood workspace. It matches names in source, so aliases, shadowing, receiver methods, indirect calls and interpolated expressions can produce incomplete or incorrect results. Use `blood_callers` for compiler-resolved incoming calls.
+
+The optional tools below take an absolute IDE `projectPath` and a project-relative `file` such as `sample/main.blood`. The file selects the package or workspace. Compiler queries run on temporary snapshots with unsaved edits and offline dependencies.
+
+| Tool | Additional arguments | Result |
+| --- | --- | --- |
+| `blood_show` | `symbol` such as `effects.ready` | Compiler signature and documentation |
+| `blood_map` | None | Workspace signatures, visibility and call counts |
+| `blood_callers` | `symbol` | Direct callers from `blood show --callers --kind calls` |
+| `blood_diagnostics` | None | JSON reports from check and lint |
+| `blood_type` | `offset` | Inferred type at a binding |
+| `blood_references` | `offset` | Workspace-relative `file:offset` lines including the declaration of a workspace symbol |
+
+Offsets count UTF-16 code units from zero with LF line endings. References use the workspace rename resolver and do not apply edits. Use the Blood CLI directly when the client lacks these tools or when you need compiler options outside this list.
 
 ## Behavior and limits
 
@@ -59,7 +80,7 @@ Maplepreneur publishes JB Blood under the [MIT license](LICENSE). The bundled Bl
 
 ## Build and test
 
-Use Linux, Bash, zip, Python 3 and RubyMine with its bundled Java compiler. Set `IDE` to the RubyMine installation root if it differs from the default Toolbox location. The native build also uses Git, Blood 0.0.24 and a working native toolchain (tested with Clang).
+Use Linux, Bash, zip, Python 3 and RubyMine with its bundled Java compiler and MCP Server plugin JARs. Set `IDE` to the RubyMine installation root if it differs from the default Toolbox location. The native build also uses Git, Blood 0.0.24 and a working native toolchain (tested with Clang).
 
 The first Linux x86-64 build clones [Blood v0.0.24](https://github.com/anomalyco/blood/tree/41b020de0f8213cccfbd1d538d937ca0eb4b9c1a) under `build/blood-src`, verifies the revision, and runs `native/prepare.py` on that private copy. The added hooks collect final types and `native/insight.blood` exports them through the private checker. The helper needs its own matching standard library store. Both are packaged with the upstream license and third-party notices. Allow several minutes and about 5 GiB of free space for the first build. Subsequent builds reuse `build/native` while the helper sources are unchanged.
 
@@ -70,9 +91,12 @@ Tests need Blood and a licensed RubyMine. They use a separate IDE profile, tempo
 ```sh
 ./build.sh
 ./test.sh
+./test-mcp.sh
 ./test-gui.sh
 VAMPIRIC_HOME=../vampiric-web ./test-gui.sh
 ```
+
+`./test-mcp.sh` launches a temporary, tool-restricted RubyMine MCP server on a loopback port. It checks discovery and calls all nine tools over SSE against a copy of the sample project.
 
 The headless suite checks the IDE registrations, source highlighting, diagnostics, inferred types, completion, cross-package rename, preview cancellation, stale source detection, global undo and formatting. Graphical tests add a separate Sway display with Xwayland and wtype. They exercise the live language server, editor warnings changing and clearing, popup contents, insertion, typed-dot suggestions and inferred local types in the lookup and asynchronous compiler completion after a conditional expression. The optional Vampiric checks use a temporary copy of the framework sources and manifests. They expect the framework's dependencies to be cached locally.
 

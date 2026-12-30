@@ -10,10 +10,16 @@ final class BloodCli {
     private static final long MAX_OUTPUT_BYTES = 8L * 1024 * 1024;
 
     static String run(Path target, String verb, Path temp, Runnable checkCurrent) throws IOException, InterruptedException {
+        return run(target, verb, temp, checkCurrent, List.of());
+    }
+
+    static String run(Path target, String verb, Path temp, Runnable checkCurrent, List<String> options)
+            throws IOException, InterruptedException {
         var report = temp.resolve("report.json");
         var args = new ArrayList<>(List.of(Server.executable(), verb, "--json", "--frozen",
             "--db", temp.resolve("store").toString()));
         if (verb.equals("check")) args.add("--all-errors");
+        args.addAll(options);
         boolean workspace = Files.isDirectory(target);
         if (!workspace) args.add(target.toString());
         var command = new ProcessBuilder(args)

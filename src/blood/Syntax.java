@@ -17,17 +17,22 @@ public final class Syntax implements ParserDefinition {
     public Lexer createLexer(Project project) { return new Scan(); }
     public TokenSet getCommentTokens() { return TokenSet.create(Scan.COMMENT); }
     public TokenSet getStringLiteralElements() { return TokenSet.create(Scan.STRING); }
-    public PsiElement createElement(ASTNode node) { return new ASTWrapperPsiElement(node); }
+    public PsiElement createElement(ASTNode node) { return new Symbols.Declaration(node); }
     public PsiFile createFile(FileViewProvider provider) {
         return new PsiFileBase(provider, Blood.LANGUAGE) {
             public FileType getFileType() { return Blood.INSTANCE; }
         };
     }
 
-    // Keep the PSI lossless and flat. Blood owns semantic analysis.
     public PsiParser createParser(Project project) {
         return (root, builder) -> {
             var file = builder.mark();
+            for (var header : Symbols.headers(builder.getOriginalText())) {
+                while (!builder.eof() && builder.getCurrentOffset() < header.start()) builder.advanceLexer();
+                var declaration = builder.mark();
+                while (!builder.eof() && builder.getCurrentOffset() < header.end()) builder.advanceLexer();
+                declaration.done(Symbols.DECLARATION);
+            }
             while (!builder.eof()) builder.advanceLexer();
             file.done(root);
             return builder.getTreeBuilt();

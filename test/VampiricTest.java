@@ -53,15 +53,15 @@ final class VampiricTest {
             throw new AssertionError("Unexpected asset_type edits " + edits);
         System.out.println("PASS Vampiric workspace completion, live lint and " + edits.size() + " asset_type rename edits");
 
-        Path request = framework.resolve("web/request.blood");
-        String declaration = Files.readString(request);
-        var snapshot = new BloodWorkspace.Input(framework, request, Map.of(request, declaration), () -> false);
-        var rename = RenameChange.plan(snapshot, declaration.indexOf("fn request_status") + 3, "explain_status");
-        if (rename.changes().size() < 2 || !rename.changes().containsKey(Path.of("vamp/diagnostics.blood"))
-            || !rename.changes().containsKey(Path.of("web/request.blood")) || !Files.readString(request).equals(declaration))
+        var snapshot = new BloodWorkspace.Input(framework, assets, Map.of(assets, code), () -> false);
+        var rename = RenameChange.plan(snapshot, code.indexOf("fn asset_type") + 3, "asset_media_type");
+        if (!rename.changes().containsKey(Path.of("server/assets.blood"))
+            || !rename.changes().containsKey(Path.of("web/assets.blood"))
+            || !rename.changes().containsKey(Path.of("web/assets_tests.blood"))
+            || !Files.readString(assets).equals(code))
             throw new AssertionError(rename.preview());
         int count = rename.changes().values().stream().mapToInt(java.util.List::size).sum();
-        System.out.println("PASS Vampiric request_status rename " + count + " edits in " + rename.changes().keySet());
+        System.out.println("PASS Vampiric asset_type rename " + count + " edits in " + rename.changes().keySet());
     }
 
     private static void member(Project project, VirtualFile file, String expression, String expected) {

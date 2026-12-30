@@ -2,7 +2,7 @@
   <id>dev.vampiric.blood</id>
   <name>JB Blood</name>
   <vendor url="https://github.com/VampiricHQ/jb-blood" email="email@maplepreneur.com">Maplepreneur</vendor>
-  <version>0.4.1</version>
+  <version>0.5.0</version>
   <idea-version since-build="263"/>
   <description><![CDATA[
     <p>Write Blood in RubyMine and other compatible JetBrains IDEs. Open a
@@ -25,16 +25,23 @@
     · <a href="https://github.com/VampiricHQ/jb-blood/issues">Report an issue</a></p>
   ]]></description>
   <change-notes><![CDATA[
-    <p>First Marketplace build. Includes live linting, semantic completion,
-    inferred types, formatting and workspace rename. Checks native tool compatibility
-    before starting the bundled checker.</p>
+    <p>Index Blood declarations for Go to Symbol and expose direct calls in the
+    call hierarchy. Add compiler documentation for headless clients and optional MCP
+    tools for signatures, callers, workspace maps, diagnostics, types and references.</p>
   ]]></change-notes>
   <depends>com.intellij.modules.execution</depends>
   <depends>com.intellij.modules.lang</depends>
+  <depends optional="true" config-file="blood-mcp.xml">com.intellij.mcpServer</depends>
   <depends>com.intellij.modules.lsp</depends>
   <extensions defaultExtensionNs="com.intellij">
     <fileType name="Blood" language="Blood" extensions="blood" implementationClass="blood.Blood" fieldName="INSTANCE"/>
     <lang.parserDefinition language="Blood" implementationClass="blood.Syntax"/>
+    <fileBasedIndex implementation="blood.Symbols$Index"/>
+    <fileBasedIndex implementation="blood.Calls$Index"/>
+    <gotoSymbolContributor implementation="blood.Symbols$Contributor"/>
+    <lang.findUsagesProvider language="Blood" implementationClass="blood.Symbols$Usages"/>
+    <platform.backend.documentation.targetProvider implementation="blood.Documentation" order="after LspDocumentationTargetProvider"/>
+    <callHierarchyProvider language="Blood" implementationClass="blood.Calls"/>
     <lang.formatter language="Blood" implementationClass="blood.BloodFormat"/>
     <lang.syntaxHighlighterFactory language="Blood" implementationClass="blood.Syntax$Colors"/>
     <lang.commenter language="Blood" implementationClass="blood.Syntax$Comments"/>
