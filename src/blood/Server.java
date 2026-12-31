@@ -10,10 +10,17 @@ import java.nio.file.*;
 
 public final class Server implements LspIntegrationProvider {
     static String executable() {
+        String configured = Toolchains.compiler();
+        return configured.isEmpty() ? detect() : configured;
+    }
+
+    static String detect() {
         String override = System.getenv("BLOOD_EXECUTABLE");
         if (override != null && Path.of(override).isAbsolute()) return override;
         Path local = Path.of(System.getProperty("user.home"), ".local", "bin", "blood");
-        return Files.isExecutable(local) ? local.toString() : "blood";
+        if (Files.isExecutable(local)) return local.toString();
+        var installed = Path.of(System.getProperty("user.home"), ".blood", "bin", "blood");
+        return Files.isExecutable(installed) ? installed.toString() : "blood";
     }
 
     // A repository can contain multiple independent Blood workspaces. The language

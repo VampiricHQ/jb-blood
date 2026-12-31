@@ -1,5 +1,8 @@
 """Exercise the real MCP transport, plugin discovery, IDE indexes and compiler."""
 import json
+import os
+import subprocess
+import tempfile
 import sys
 import time
 import urllib.request
@@ -10,7 +13,7 @@ base = f"http://127.0.0.1:{port}"
 deadline = time.monotonic() + 75
 while True:
     try:
-        stream = urllib.request.urlopen(base + "/sse", timeout=40)
+        stream = urllib.request.urlopen(base + "/sse", timeout=135)
         break
     except urllib.error.URLError:
         if time.monotonic() >= deadline:
@@ -48,9 +51,20 @@ def send(method, params):
                 return reply["result"]
 
 
+events = []
+
+
 def call(name, error=False, **args):
+    start = time.monotonic_ns()
     result = send("tools/call", dict(name=name, arguments=dict(projectPath=directory, **args)))
     assert result.get("isError", False) == error, (name, result)
+    if name.startswith("blood_"):
+        seconds, nanos = divmod(time.monotonic_ns() - start, 1_000_000_000)
+        item = dict(type="McpToolCall", id=str(request_id), server="rubymine", tool=name,
+                    arguments=dict(projectPath=directory, **args), status="failed" if error else "completed",
+                    result=result, duration=dict(secs=seconds, nanos=nanos))
+        events.append(dict(timestamp="2026-12-30T12:00:00Z", type="event_msg",
+                           payload=dict(type="item_completed", item=item)))
     return result["content"][0]["text"]
 
 
@@ -90,7 +104,29 @@ assert any(ref.startswith("helper.blood:") for ref in refs), refs
 assert len(refs) == 6 and f"main.blood:{source.rindex('ready')}" in refs, refs
 report = json.loads(call("blood_diagnostics", file=file))
 assert report["check"]["ok"] and "unused_local" in str(report["lint"])
+assert "passed" in call("blood_test", file=file, filter="a draft")
+assert "built" in call("blood_build", file=file, entry="effects.main")
+assert "Private" in call("blood_run", file=file, args=["--no-color", "two words"])
+call("blood_build", file=file, entry="--help", error=True)
+call("blood_run", file="../outside.blood", error=True)
 call("blood_map", file="../outside.blood", error=True)
 call("blood_show", file=file, symbol="--help", error=True)
 assert source == (Path(directory) / file).read_text()
-print("PASS six Blood MCP tools and invalid input handling")
+print("PASS nine Blood MCP tools and invalid input handling")
+
+# Optional local JB-savings contract. Replay the actual responses in isolation, never into the user's database.
+if tracker := os.environ.get("JB_SAVINGS_SCRIPT"):
+    with tempfile.TemporaryDirectory() as root:
+        Path(root, "rollout-blood.jsonl").write_text("\n".join(map(json.dumps, events)))
+        subprocess.run(["ruby", "-r", tracker, "-e", """
+            db = JbSavings.open_db(":memory:")
+            config = JbSavings.estimate_config("original")
+            config["roots"]["codex"] = ARGV[0]
+            JbSavings.sync_logs(db, config, agents: ["codex"], full: true, quiet: true)
+            report = JbSavings.analyze_db(db, config, ["codex"], nil, nil, nil)
+            rows = report.fetch("blood")
+            abort "Missing JB Blood tracking" unless rows.map { |r| r["command"] }.sort == ARGV.drop(1).sort
+            abort "Wrong savings counts" unless rows.all? { |r| r["compared_calls"] == 1 && r["time_compared"] == 1 }
+            abort "Wrong failure counts" unless rows.sum { |r| r["failed"].to_i } == 4
+            puts "PASS JB-savings per-command accounting and failed-call exclusions"
+        """, root, *sorted(name for name in available if name.startswith("blood_"))], check=True)

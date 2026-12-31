@@ -24,9 +24,10 @@ final class ProjectOperations {
     ProjectOperations(String name) { this.name = name; }
 
     void index(Path file, String source, BloodTokens t, DocumentSymbol item) throws IOException {
-        boolean contract = item.getKind() == SymbolKind.Interface;
-        if (!contract && item.getKind() != SymbolKind.Module) return;
+        if (item.getKind() != SymbolKind.Interface && item.getKind() != SymbolKind.Module) return;
         int start = ProjectSymbols.offset(source, item.getSelectionRange().getStart());
+        // Blood 0.0.24 reports impl as Module and 0.0.28 as Interface.
+        boolean contract = item.getKind() == SymbolKind.Interface && !t.text(t.at(start)).equals("impl");
         int close = t.at(ProjectSymbols.offset(source, item.getRange().getEnd()) - 1);
         if (!t.text(close).equals("}") || t.pair(close) < 0) return;
         int open = t.pair(close);

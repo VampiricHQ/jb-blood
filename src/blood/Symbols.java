@@ -73,9 +73,9 @@ public final class Symbols {
     }
 
     public static final class Usages implements com.intellij.lang.findUsages.FindUsagesProvider {
-        public boolean canFindUsagesFor(PsiElement element) { return false; }
+        public boolean canFindUsagesFor(PsiElement element) { return BloodUsages.supported(element); }
         public String getHelpId(PsiElement element) { return null; }
-        public String getType(PsiElement element) { return element instanceof Declaration d ? d.getFirstChild().getText() : ""; }
+        public String getType(PsiElement element) { return element instanceof Declaration d ? d.getFirstChild().getText() : "identifier"; }
         public String getDescriptiveName(PsiElement element) { return getNodeText(element, true); }
         public String getNodeText(PsiElement element, boolean full) {
             if (!(element instanceof Declaration d)) return element.getText();

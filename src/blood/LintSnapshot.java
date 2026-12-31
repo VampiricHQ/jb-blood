@@ -27,7 +27,7 @@ final class LintSnapshot {
         env.put("BLOOD_CACHE_DIR", cacheDir.toString());
     }
 
-    private static String packageCache(Map<String, String> env) {
+    static String packageCache(Map<String, String> env) {
         String root = env.get("BLOOD_CACHE_DIR");
         if (root == null) {
             var home = System.getProperty("user.home");

@@ -77,7 +77,7 @@ final class CompletionTest {
         assertType(tuple, "1", "(u64, u8)");
         // A concrete answer must supersede a conflicting syntax guess.
         reject(informed(project, file, "person.", "bool"), "name", "age", "label");
-        if (!CompletionIndex.library("std").isEmpty()) {
+        if (!CompletionIndex.library("std", "").isEmpty()) {
             require(bound, "show");
             var map = informed(project, file, "map().", "std.Map<str, std.Vec<effects.Profile>>");
             assertType(map, "get", "std.Vec<effects.Profile>");

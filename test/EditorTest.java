@@ -30,6 +30,13 @@ final class EditorTest {
                 }
             }));
             DumbService.getInstance(project).waitForSmartMode();
+            BloodRunTest.run(project, file);
+            PreviewTest.run(project, file);
+            BloodUsagesTest.run(project, file);
+            DumbService.getInstance(project).runReadActionInSmartMode(() -> BloodHierarchyTest.run(project));
+            com.intellij.openapi.application.ReadAction.run(() -> BloodParameterInfoTest.run(project, file));
+            BloodTestsTest.run(project, file);
+            DebugBloodTest.run(project, file);
             if (!file.getParent().equals(Server.root(project, file))) throw new AssertionError("Nested Blood package");
             com.intellij.openapi.application.ReadAction.run(() -> CompletionTest.run(project, file));
             CheckedTypesTest.run(project, file);
@@ -45,6 +52,7 @@ final class EditorTest {
                 if (psi == null || psi.getLanguage() != Blood.LANGUAGE) throw new AssertionError("editor PSI");
                 FormatTest.run(project);
                 RenameTest.editor(project, editor);
+                ExtractTest.run(project, editor);
                 InsightTest.run(project, editor);
                 completion(project, editor, psi);
                 System.out.println("PASS RubyMine editor project " + project.getBasePath());

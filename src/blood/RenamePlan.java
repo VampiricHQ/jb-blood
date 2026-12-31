@@ -31,7 +31,8 @@ final class RenamePlan {
         if (declarations.isEmpty()) throw new IOException("Select a local binding, pattern or parameter.");
         int declaration = declarations.getFirst();
         String name = tokens.text(index);
-        if (!valid(name) || !valid(replacement)) throw new IOException("Choose an unescaped local identifier.");
+        if (!valid(name) || replacement != null && !valid(replacement))
+            throw new IOException("Choose an unescaped local identifier.");
         var candidates = new ArrayList<Name>();
         names(text, tokens, first, name, replacement, candidates, 0);
         var edits = new ArrayList<Edit>();
@@ -39,7 +40,8 @@ final class RenamePlan {
             int offset = candidate.offset();
             if (declarations.contains(offset) || declarations.contains(server.definition(offset))) {
                 // A shorthand field must retain the original field name.
-                String change = candidate.shorthand() ? name + ": " + replacement : replacement;
+                String change = name;
+                if (replacement != null) change = candidate.shorthand() ? name + ": " + replacement : replacement;
                 edits.add(new Edit(offset, offset + name.length(), change));
             }
         }
@@ -48,6 +50,7 @@ final class RenamePlan {
                 || edits.stream().noneMatch(edit -> edit.start() == at))
             throw new IOException("The selected reference is ambiguous.");
 
+        if (replacement == null) return edits; // A reference query needs no proposed edits or preview.
         StringBuilder revised = new StringBuilder(source);
         for (var edit : edits.reversed()) revised.replace(edit.start(), edit.end(), edit.text());
         server.preview(revised.toString());
@@ -76,7 +79,7 @@ final class RenamePlan {
                 }
             } else if (t.kind(i) == Scan.NAME) {
                 String token = t.text(i);
-                if (token.equals("r#" + old) || token.equals("r#" + replacement))
+                if (token.equals("r#" + old) || replacement != null && token.equals("r#" + replacement))
                     throw new IOException("Escaped identifiers with these names require a manual rename.");
                 if (token.equals(replacement) && !member(t, i))
                     throw new IOException("The name “" + replacement + "” is already used in this function.");

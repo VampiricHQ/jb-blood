@@ -71,12 +71,16 @@ record RenameChange(BloodWorkspace.Sources before, Map<Path, List<Edit>> changes
     }
 
     boolean confirm(Project project) {
+        return confirm(project, "Rename Blood Symbol", "Rename");
+    }
+
+    boolean confirm(Project project, String title, String action) {
         int count = changes.values().stream().mapToInt(List::size).sum();
         var dialog = new DialogWrapper(project) {
             {
-                setTitle("Rename Blood Symbol — " + count + (count == 1 ? " edit" : " edits")
+                setTitle(title + " — " + count + (count == 1 ? " edit" : " edits")
                     + " in " + changes.size() + (changes.size() == 1 ? " file" : " files"));
-                setOKButtonText("Rename");
+                setOKButtonText(action);
                 init();
             }
             protected JComponent createCenterPanel() {
@@ -95,9 +99,10 @@ record RenameChange(BloodWorkspace.Sources before, Map<Path, List<Edit>> changes
             if (!file.isValid() || !file.toNioPath().equals(path) || !file.isWritable() || !document.isWritable())
                 throw new IOException("Cannot edit " + path);
             if (!original.contentEquals(document.getImmutableCharSequence()))
-                throw new IOException("Source changed since the preview. Retry Rename.");
+                throw new IOException("Source changed since the preview. Retry the refactoring.");
             for (var edit : edits) {
-                if (document.getRangeGuard(edit.start(), edit.end()) != null)
+                if (document.getRangeGuard(edit.start(), edit.end()) != null
+                        || edit.start() == edit.end() && document.getOffsetGuard(edit.start()) != null)
                     throw new IOException("A reference is read-only in " + path);
             }
         }
@@ -106,13 +111,13 @@ record RenameChange(BloodWorkspace.Sources before, Map<Path, List<Edit>> changes
     // Refresh closed files on a worker before entering the single undoable write command.
     List<Target> prepare(BloodWorkspace.Input input) throws IOException {
         if (!before.equals(BloodWorkspace.read(input, true)))
-            throw new IOException("The Blood workspace changed. Retry Rename.");
+            throw new IOException("The Blood workspace changed. Retry the refactoring.");
         var targets = new ArrayList<Target>();
         for (var entry : changes.entrySet()) {
             ProgressManager.checkCanceled();
             var path = before.root().resolve(entry.getKey());
             var file = LocalFileSystem.getInstance().refreshAndFindFileByNioFile(path);
-            if (file == null) throw new IOException("Missing rename target " + path);
+            if (file == null) throw new IOException("Missing refactoring target " + path);
             Document document = ReadAction.computeBlocking(() -> FileDocumentManager.getInstance().getDocument(file));
             if (document == null) throw new IOException("Cannot open " + path);
             targets.add(new Target(path, file, document, before.files().get(entry.getKey()), entry.getValue()));
@@ -121,7 +126,11 @@ record RenameChange(BloodWorkspace.Sources before, Map<Path, List<Edit>> changes
     }
 
     static void apply(Project project, List<Target> targets, String name) throws IOException {
-        var command = WriteCommandAction.writeCommandAction(project).withName("Rename Blood symbol to " + name);
+        applyCommand(project, targets, "Rename Blood symbol to " + name);
+    }
+
+    static void applyCommand(Project project, List<Target> targets, String title) throws IOException {
+        var command = WriteCommandAction.writeCommandAction(project).withName(title);
         if (targets.size() > 1)
             command.withGlobalUndo().withUndoConfirmationPolicy(UndoConfirmationPolicy.DO_NOT_REQUEST_CONFIRMATION);
         command.<IOException>run(() -> {

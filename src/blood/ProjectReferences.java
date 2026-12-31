@@ -228,7 +228,7 @@ final class ProjectReferences {
             var selection = raw.getSelectionRange();
             int start = ProjectSymbols.offset(source, selection.getStart());
             // Blood uses the entire impl body as its synthetic selection range.
-            if (raw.getKind() == SymbolKind.Module && tokens.text(tokens.at(start)).equals("impl")) continue;
+            if (tokens.text(tokens.at(start)).equals("impl")) continue;
             int end = ProjectSymbols.offset(source, selection.getEnd());
             String path = source.substring(start, end);
             int last = start + path.lastIndexOf('.') + 1;

@@ -158,11 +158,16 @@ public final class CompletionIndex {
         private final Map<String, Set<String>> children = new HashMap<>();
         private final Map<String, List<Symbol>> parsed = new ConcurrentHashMap<>();
 
-        Signatures(String filename) {
+        Signatures(String filename, String version) {
             Path root = Path.of(System.getProperty("user.home"), ".blood", "default");
             try {
                 Path executable = Path.of(Server.executable());
                 if (executable.isAbsolute()) root = executable.toRealPath().getParent();
+                if (!version.isEmpty()) {
+                    var pinned = Path.of(System.getProperty("user.home"), ".blood", "toolchains", "v" + version);
+                    if (Files.isDirectory(pinned)) root = pinned;
+                    else if (!Files.readString(root.resolve("share/skill/.version")).strip().equals(version)) return;
+                }
                 var names = Pattern.compile("^\\w+ ([\\w.#]+)");
                 for (String line : Files.readAllLines(root.resolve("share/skill/" + filename))) {
                     if (line.startsWith("impl ") || line.startsWith("impl<")) {
@@ -207,8 +212,12 @@ public final class CompletionIndex {
         }
     }
 
-    private static final class Standard { static final Signatures DATA = new Signatures("std.sig"); }
-    private static final class Packages { static final Signatures DATA = new Signatures("pkg.sig"); }
+    private static final Map<String, Signatures> catalogs = new ConcurrentHashMap<>();
+    static void invalidateCatalogs() { catalogs.clear(); }
+    private static Signatures catalog(String version, boolean standard) {
+        String filename = standard ? "std.sig" : "pkg.sig";
+        return catalogs.computeIfAbsent(version + "/" + filename, key -> new Signatures(filename, version));
+    }
 
     private static String implKey(String type) {
         if (type.startsWith("[")) return "[]";
@@ -216,13 +225,13 @@ public final class CompletionIndex {
         return simple(raw(type));
     }
 
-    static List<Symbol> implementations(String type) {
+    static List<Symbol> implementations(String type, String version) {
         String key = implKey(type);
-        var data = type.startsWith("std.") || !raw(type).contains(".") ? Standard.DATA : Packages.DATA;
+        var data = catalog(version, type.startsWith("std.") || !raw(type).contains("."));
         return data.impls.getOrDefault(key, List.of());
     }
 
-    static List<Symbol> library(String owner) {
-        return (owner.equals("std") || owner.startsWith("std.") ? Standard.DATA : Packages.DATA).get(owner);
+    static List<Symbol> library(String owner, String version) {
+        return catalog(version, owner.equals("std") || owner.startsWith("std.")).get(owner);
     }
 }

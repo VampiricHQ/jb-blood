@@ -19,6 +19,10 @@ final class RenameSession {
         this.source = source;
     }
 
+    static List<RenamePlan.Edit> references(ProjectSymbols symbols, Path file, String source, int at) throws IOException {
+        return RenamePlan.collect(new RenameSession(symbols, file, source), source, at, null);
+    }
+
     static List<RenamePlan.Edit> plan(Path path, String source, int at, String replacement) throws IOException {
         long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(30);
         return ProjectSymbols.query(path.getParent(), deadline, symbols -> {

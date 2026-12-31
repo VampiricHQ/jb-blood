@@ -11,12 +11,14 @@ import static kotlinx.serialization.json.JsonElementKt.JsonPrimitive;
 import java.io.IOException;
 import java.nio.file.*;
 import java.util.*;
-import java.util.concurrent.TimeUnit;
 
 /** Optional MCP adapter. All compiler queries run on disposable editor snapshots. */
 public final class BloodTools implements McpToolsProvider {
     private static final McpToolCategory CATEGORY = new McpToolCategory("Blood", "blood.BloodTools",
         false, false, "Blood", "Query the Blood compiler");
+
+    private static final McpToolCategory EXECUTION = new McpToolCategory("Blood execution", "blood.BloodTools.Execution",
+        false, false, "Blood execution", "Run code in trusted Blood projects");
 
     public List<McpTool> getTools() {
         return List.of(
@@ -25,7 +27,10 @@ public final class BloodTools implements McpToolsProvider {
             new Tool("blood_map", "List Blood workspace signatures and call counts."),
             new Tool("blood_diagnostics", "Check and lint a Blood source file."),
             new Tool("blood_type", "Infer a Blood binding's type at a UTF-16 offset.", "offset"),
-            new Tool("blood_references", "Find workspace references including the declaration at a UTF-16 offset.", "offset"));
+            new Tool("blood_references", "Find workspace references including the declaration at a UTF-16 offset.", "offset"),
+            new Tool("blood_test", "Execute package tests on an offline snapshot. Optional substring filter.", "?filter"),
+            new Tool("blood_build", "Compile a disposable binary on an offline snapshot. May run project build tools.", "?entry"),
+            new Tool("blood_run", "Execute a Blood program on an offline snapshot with the IDE user's permissions.", "?entry", "?args"));
     }
 
     private static final class Tool implements McpTool {
@@ -34,12 +39,24 @@ public final class BloodTools implements McpToolsProvider {
             var properties = new LinkedHashMap<String, JsonElement>();
             properties.put("projectPath", property("string", "Absolute path to the open IDE project"));
             properties.put("file", property("string", "Project-relative .blood file selecting the workspace"));
-            for (String key : additional) properties.put(key, key.equals("offset")
-                ? property("integer", "Zero-based UTF-16 offset in LF-normalized source")
-                : property("string", "Qualified name, e.g. archive.animate"));
-            var schema = new McpToolSchema(new JsonObject(properties), properties.keySet(), Map.of(), "$defs");
-            descriptor = new McpToolDescriptor(name, name, description, description, CATEGORY,
-                "blood.BloodTools." + name, schema, null, null);
+            var required = new LinkedHashSet<>(properties.keySet());
+            for (String arg : additional) {
+                String key = arg.startsWith("?") ? arg.substring(1) : arg;
+                if (key.equals(arg)) required.add(key);
+                properties.put(key, switch (key) {
+                    case "offset" -> property("integer", "Zero-based UTF-16 offset in LF-normalized source");
+                    case "filter" -> property("string", "Substring of the test name");
+                    case "args" -> new JsonObject(Map.of("type", JsonPrimitive("array"),
+                        "items", property("string", "Program argument")));
+                    case "entry" -> property("string", "Qualified entry, defaults to the package entry");
+                    default -> property("string", "Qualified name, e.g. archive.animate");
+                });
+            }
+            var schema = new McpToolSchema(new JsonObject(properties), required, Map.of(), "$defs");
+            var category = name.matches("blood_(test|build|run)") ? EXECUTION : CATEGORY;
+            descriptor = new McpToolDescriptor(name, name, description, description, category,
+                "blood.BloodTools." + name, schema, null, category == CATEGORY ? null :
+                    new io.modelcontextprotocol.kotlin.sdk.types.ToolAnnotations(name, false, true, false, true));
         }
         private static JsonObject property(String type, String description) {
             return new JsonObject(Map.of("type", JsonPrimitive(type), "description", JsonPrimitive(description)));
@@ -49,6 +66,8 @@ public final class BloodTools implements McpToolsProvider {
         public Object call(JsonObject args, Continuation<? super McpToolCallResult> continuation) {
             try {
                 var project = McpCallInfoKt.getProject(continuation.getContext());
+                if (descriptor.getCategory() == EXECUTION && !Toolchains.executionEnabled())
+                    throw new IOException("Enable MCP execution in Settings → Languages & Frameworks → Blood.");
                 var input = capture(project, argument(args, "file"));
                 var answer = query(input, descriptor.getName(), args);
                 input.checkCurrent();
@@ -87,6 +106,26 @@ public final class BloodTools implements McpToolsProvider {
             throws IOException, InterruptedException {
         var sources = BloodWorkspace.read(input, false);
         try (var copy = BloodWorkspace.mirror(input, sources)) {
+            if (tool.equals("blood_test") || tool.equals("blood_build") || tool.equals("blood_run")) {
+                if (sources.loose()) throw new IOException("Choose a file in a Blood package.");
+                var options = new ArrayList<String>();
+                if (args.containsKey("entry")) {
+                    String entry = argument(args, "entry");
+                    if (!BloodRun.validEntry(entry)) throw new IOException("Expected a qualified Blood entry.");
+                    options.add(entry);
+                }
+                if (tool.equals("blood_test") && args.containsKey("filter"))
+                    options.add("-k=" + argument(args, "filter"));
+                if (tool.equals("blood_run") && args.containsKey("args")) {
+                    if (!(args.get("args") instanceof JsonArray list)) throw new IOException("Expected an argument list.");
+                    options.add("--");
+                    for (var arg : list) {
+                        if (!(arg instanceof JsonPrimitive text) || !text.isString()) throw new IOException("Expected string arguments.");
+                        options.add(text.getContent());
+                    }
+                }
+                return BloodCli.execute(copy, tool.substring(6), options, input::checkCurrent);
+            }
             if (tool.equals("blood_diagnostics")) {
                 var check = run(input, copy, "check");
                 var lint = run(input, copy, "lint");
@@ -107,20 +146,12 @@ public final class BloodTools implements McpToolsProvider {
                 if (type == null) throw new IOException("Cannot infer a type here");
                 return type;
             }
-            var tokens = new BloodTokens(text);
-            int index = tokens.at(offset);
-            if (!new Declarations(tokens).name(index) || tokens.start(index) > offset)
-                throw new IOException("Choose a Blood identifier");
-            String name = tokens.text(index);
-            return ProjectSymbols.query(copy.root(), System.nanoTime() + TimeUnit.SECONDS.toNanos(30), server -> {
-                var refs = new ProjectReferences(copy.root(), name, server);
-                var result = refs.resolve(new ProjectReferences.Point(copy.file(), tokens.start(index)), name);
-                var lines = new StringBuilder();
-                result.edits().forEach((file, edits) -> {
-                    for (var edit : edits) lines.append(copy.root().relativize(file)).append(':').append(edit.start()).append('\n');
-                });
-                return lines.toString();
+            var result = BloodUsages.resolve(copy, text, offset);
+            var lines = new StringBuilder();
+            result.edits().forEach((file, edits) -> {
+                for (var edit : edits) lines.append(copy.root().relativize(file)).append(':').append(edit.start()).append('\n');
             });
+            return lines.toString();
         }
     }
 

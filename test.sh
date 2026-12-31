@@ -13,6 +13,7 @@ cleanup() {
 }
 trap cleanup EXIT
 cp -R test/sample "$fixture/"
+cp test/preview.blood "$fixture/"
 if [[ -n ${VAMPIRIC_HOME:-} ]]; then
   mkdir "$fixture/framework"
   (cd "$VAMPIRIC_HOME/framework"
@@ -25,7 +26,7 @@ fi
 timeout 20 python3 test/lsp.py "$fixture/sample/main.blood"
 rm -rf build/test-classes
 cp -R build/classes build/test-classes
-"$IDE/jbr/bin/javac" -proc:none -cp "build/classes:$IDE/lib/*" -d build/test-classes test/*.java
+"$IDE/jbr/bin/javac" -proc:none -cp "build/classes:$IDE/lib/*:$IDE/plugins/platform-testRunner-plugin/lib/modules/*:$IDE/plugins/jcef-plugin/lib/modules/*" -d build/test-classes test/*.java
 sed -i '/<extensions default/a\    <appStarter id="bloodSmokeHeadless" implementation="blood.Smoke"/>' build/test-classes/META-INF/plugin.xml
 rm -rf "$sandbox/plugins/jb-blood/native"
 if [[ -d build/jb-blood/native ]]; then

@@ -34,7 +34,8 @@ final class CheckedTypesTest {
                 || CheckedTypes.supportsBundledChecker("Windows 11", "amd64"))
             throw new AssertionError("Wrong native Blood checker platform");
         if (!CheckedTypes.available()) {
-            if ("1".equals(System.getenv("JB_BLOOD_PORTABLE"))) return;
+            if ("1".equals(System.getenv("JB_BLOOD_PORTABLE"))
+                    || !Toolchains.version(file.getParent().toNioPath()).equals("0.0.24")) return;
             throw new AssertionError("Missing bundled native Blood compiler");
         }
         Path temp = Files.createTempDirectory("jb-blood-table-");

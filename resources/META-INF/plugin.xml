@@ -2,42 +2,63 @@
   <id>dev.vampiric.blood</id>
   <name>JB Blood</name>
   <vendor url="https://github.com/VampiricHQ/jb-blood" email="email@maplepreneur.com">Maplepreneur</vendor>
-  <version>0.5.0</version>
+  <version>0.8.0</version>
   <idea-version since-build="263"/>
   <description><![CDATA[
-    <p>Write Blood in RubyMine and other compatible JetBrains IDEs. Open a
-    <code>.blood</code> file to get syntax highlighting, live diagnostics and
-    navigation through the Blood language server.</p>
+    <p>Write, run, and debug Blood in RubyMine and other compatible JetBrains IDEs. Open a <code>.blood</code> file for syntax highlighting, live diagnostics, and code completion.</p>
+
     <ul>
-      <li>Complete fields and methods with inferred types, generic signatures and trait bounds.</li>
-      <li>Inspect the type of a binding or selected expression with <b>Show Inferred Blood Type</b>.</li>
-      <li>Rename symbols across workspace packages with a preview and one-step undo.</li>
-      <li>Reformat code and fix unused locals directly in the editor.</li>
+      <li><b>Explore your code.</b> Complete fields and methods, inspect inferred types, see parameter hints, find usages, and navigate from traits to implementations.</li>
+      <li><b>Run tests from the gutter.</b> Run a single test, a property, or a whole workspace. Jump from failures to the source and rerun just the failed tests.</li>
+      <li><b>Debug with LLDB.</b> Set breakpoints, step through Blood code, and inspect local variables. Use Blood run configurations to build, benchmark, and profile packages.</li>
+      <li><b>Review changes before applying them.</b> Rename symbols across files, extract functions and variables, change function signatures, and safely delete unused functions.</li>
+      <li><b>Try a UI as you edit.</b> Interact with a standalone Blood view and rebuild the preview from unsaved changes. If compilation fails, the last working preview stays open.</li>
+      <li><b>Manage toolchains.</b> Install Blood versions and pin a compiler to a workspace or package without changing your default.</li>
     </ul>
-    <p><b>Requirements</b> — Install <a href="https://github.com/anomalyco/blood">Blood</a>
-    separately and open a trusted local project. Put <code>blood</code> on the IDE’s PATH
-    or set <code>BLOOD_EXECUTABLE</code> to its absolute path before starting the IDE.</p>
-    <p>Tested in RubyMine 2026.3 with Blood 0.0.24. The bundled type checker requires
-    Linux x86-64 with glibc 2.38 or later and the matching Blood version. Other systems
-    use the installed compiler for type queries. Live lint, inference and rename
-    analyze temporary local copies that include unsaved Blood edits.</p>
-    <p><a href="https://github.com/VampiricHQ/jb-blood#readme">Setup and usage</a>
-    · <a href="https://github.com/VampiricHQ/jb-blood/issues">Report an issue</a></p>
+
+    <p>RubyMine’s optional MCP server provides six Blood compiler queries. Three more tools can test, build, and run code for trusted clients. Execution is off by default.</p>
+
+    <p><b>Getting started</b></p>
+    <p>Install <a href="https://github.com/anomalyco/blood">Blood</a> separately and open a trusted local project. If needed, set the compiler path in <b>Settings → Languages &amp; Frameworks → Blood</b>. Keep Blood Pro disabled because both plugins register <code>.blood</code> files.</p>
+
+    <p>Requires a compatible JetBrains IDE on build 263 or later. Tested on Linux with RubyMine 2026.3 and Blood 0.0.24 and 0.0.28. Debugging requires <code>lldb-dap</code>. UI previews require the Web Browser (JCEF) plugin and LLVM 23’s <code>wasm-ld</code>.</p>
+
+    <p><a href="https://github.com/VampiricHQ/jb-blood#readme">Setup and examples</a> · <a href="https://github.com/VampiricHQ/jb-blood/issues">Report an issue</a></p>
   ]]></description>
   <change-notes><![CDATA[
-    <p>Index Blood declarations for Go to Symbol and expose direct calls in the
-    call hierarchy. Add compiler documentation for headless clients and optional MCP
-    tools for signatures, callers, workspace maps, diagnostics, types and references.</p>
+    <p>Run, build, profile, benchmark and debug Blood packages. Run tests and properties
+    in the IDE results tree, navigate to the test or rerun failures. Add toolchain management,
+    interactive UI previews, compiler-checked refactorings, Find Usages, parameter information
+    and type hierarchy. Add three opt-in MCP execution tools and support Blood 0.0.28.</p>
   ]]></change-notes>
+  <incompatible-with>dev.jetplugins.blood</incompatible-with>
   <depends>com.intellij.modules.execution</depends>
+  <depends>com.intellij.platform.testRunner</depends>
+  <depends optional="true" config-file="blood-preview.xml">com.intellij.modules.jcef</depends>
   <depends>com.intellij.modules.lang</depends>
   <depends optional="true" config-file="blood-mcp.xml">com.intellij.mcpServer</depends>
   <depends>com.intellij.modules.lsp</depends>
+  <dependencies><module name="intellij.platform.dap"/></dependencies>
   <extensions defaultExtensionNs="com.intellij">
+    <applicationConfigurable id="blood.settings" parentId="language" displayName="Blood" instance="blood.Toolchains$Settings"/>
+    <configurationType implementation="blood.BloodRun"/>
+    <runConfigurationProducer implementation="blood.BloodRun$Producer"/>
+    <runLineMarkerContributor language="Blood" implementationClass="blood.BloodRun$Marker"/>
+    <configurationType implementation="blood.BloodTests"/>
+    <runConfigurationProducer implementation="blood.BloodTests$Producer"/>
+    <runLineMarkerContributor language="Blood" implementationClass="blood.BloodTests$Marker"/>
+    <xdebugger.breakpointType implementation="blood.DebugBlood$Breakpoint"/>
+    <platform.dap.debugAdapterSupportProvider implementation="blood.DebugBlood$Adapter"/>
+    <platform.dap.launchArgumentsProvider implementation="blood.DebugBlood$Arguments"/>
     <fileType name="Blood" language="Blood" extensions="blood" implementationClass="blood.Blood" fieldName="INSTANCE"/>
     <lang.parserDefinition language="Blood" implementationClass="blood.Syntax"/>
+    <codeInsight.parameterInfo language="Blood" implementationClass="blood.BloodParameterInfo"/>
     <fileBasedIndex implementation="blood.Symbols$Index"/>
     <fileBasedIndex implementation="blood.Calls$Index"/>
+    <fileBasedIndex implementation="blood.BloodHierarchy$Index"/>
+    <typeHierarchyProvider language="Blood" implementationClass="blood.BloodHierarchy"/>
+    <referencesSearch implementation="blood.BloodUsages"/>
+    <usageTargetProvider implementation="blood.BloodUsages$Targets"/>
     <gotoSymbolContributor implementation="blood.Symbols$Contributor"/>
     <lang.findUsagesProvider language="Blood" implementationClass="blood.Symbols$Usages"/>
     <platform.backend.documentation.targetProvider implementation="blood.Documentation" order="after LspDocumentationTargetProvider"/>
@@ -59,6 +80,30 @@
     </action>
     <action id="Blood.Lint" class="blood.Lint" text="Lint Blood File">
       <add-to-group group-id="ToolsMenu" anchor="last"/>
+    </action>
+    <action id="Blood.Toolchains" class="blood.Toolchains" text="Manage Blood Toolchains…">
+      <add-to-group group-id="ToolsMenu" anchor="last"/>
+      <add-to-group group-id="EditorPopupMenu" anchor="last"/>
+    </action>
+    <action id="Blood.Debug" class="blood.DebugBlood" text="Debug Blood Package with LLDB">
+      <add-to-group group-id="ToolsMenu" anchor="last"/>
+      <add-to-group group-id="EditorPopupMenu" anchor="last"/>
+    </action>
+    <action id="Blood.ExtractVariable" class="blood.Extract$Variable" text="Extract Blood Variable…">
+      <add-to-group group-id="RefactoringMenu" anchor="last"/>
+      <add-to-group group-id="EditorPopupMenu" anchor="last"/>
+    </action>
+    <action id="Blood.ExtractFunction" class="blood.Extract$Function" text="Extract Blood Function…">
+      <add-to-group group-id="RefactoringMenu" anchor="last"/>
+      <add-to-group group-id="EditorPopupMenu" anchor="last"/>
+    </action>
+    <action id="Blood.ChangeSignature" class="blood.FunctionRefactoring$ChangeSignature" text="Change Blood Signature…">
+      <add-to-group group-id="RefactoringMenu" anchor="last"/>
+      <add-to-group group-id="EditorPopupMenu" anchor="last"/>
+    </action>
+    <action id="Blood.SafeDelete" class="blood.FunctionRefactoring$SafeDelete" text="Safe Delete Blood Function…">
+      <add-to-group group-id="RefactoringMenu" anchor="last"/>
+      <add-to-group group-id="EditorPopupMenu" anchor="last"/>
     </action>
   </actions>
 </idea-plugin>

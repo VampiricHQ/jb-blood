@@ -37,7 +37,7 @@ public final class Calls implements HierarchyProvider {
             };
         }
     }
-    private static final class Node extends HierarchyNodeDescriptor {
+    static final class Node extends HierarchyNodeDescriptor {
         Node(HierarchyNodeDescriptor parent, PsiElement element) { super(element.getProject(), parent, element, parent == null); }
         public boolean update() {
             if (!(getPsiElement() instanceof Symbols.Declaration d)) return invalidElement();

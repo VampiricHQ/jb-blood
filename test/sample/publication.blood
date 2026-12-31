@@ -1,0 +1,8 @@
+namespace effects
+
+pub trait Publishable { fn published(item: Self) -> bool }
+@derive(Copy)
+pub struct Article { pub is_public: bool }
+impl Publishable for Article {
+    fn published(item: Article) -> bool { item.is_public }
+}

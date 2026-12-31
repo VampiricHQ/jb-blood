@@ -1,0 +1,8 @@
+<idea-plugin>
+  <actions>
+    <action id="Blood.Preview" class="blood.Preview" text="Preview Blood UI">
+      <add-to-group group-id="ToolsMenu" anchor="last"/>
+      <add-to-group group-id="EditorPopupMenu" anchor="last"/>
+    </action>
+  </actions>
+</idea-plugin>

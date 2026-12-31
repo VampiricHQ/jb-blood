@@ -21,7 +21,15 @@ final class CheckedTypes {
 
     /** Loading the native tooling and validating its version happens on a worker only. */
     private static final class Native {
-        private static final Path HELPER = locate();
+        private static volatile Path helper;
+        private static volatile boolean detected;
+        static synchronized Path helper() {
+            if (!detected) {
+                helper = locate();
+                detected = true;
+            }
+            return helper;
+        }
 
         private static Path locate() {
             if (ApplicationManager.getApplication() == null ||
@@ -65,12 +73,22 @@ final class CheckedTypes {
         return "Linux".equals(os) && ("amd64".equals(arch) || "x86_64".equals(arch));
     }
 
-    static boolean available() { return Native.HELPER != null; }
+    static void invalidate() { Native.detected = false; }
+
+    static boolean available() { return Native.helper() != null; }
 
     static CheckedTypes read(Path file, String source) {
-        if (Native.HELPER == null) return EMPTY;
+        Path helper = Native.helper();
+        if (helper == null) return EMPTY;
         try {
-            return parse(source, ProjectSymbols.types(Native.HELPER, root(file), file, source));
+            Path root = root(file);
+            var manifest = root.resolve("workspace.blood");
+            if (!Files.isRegularFile(manifest)) manifest = root.resolve("package.blood");
+            if (Files.isRegularFile(manifest)) {
+                String pin = Toolchains.effective(Toolchains.pin(Files.readString(manifest)));
+                if (!pin.isEmpty() && !pin.equals("0.0.24")) return EMPTY;
+            }
+            return parse(source, ProjectSymbols.types(helper, root, file, source));
         } catch (IOException e) {
             LOG.debug("Blood type table unavailable", e);
             return EMPTY;

@@ -1,0 +1,7 @@
+namespace effects
+
+pub fn bench_increment(mut b: std.perf.Bencher) -> u64 {
+    let count = 0u64
+    while b.step() { count = count.wrapping_add(1u64) }
+    count
+}

@@ -1,12 +1,34 @@
-# JB Blood 0.5.0
+# JB Blood 0.8.0
 
-Blood and Vampiric language support for the JetBrains platform. Built and tested with RubyMine 2026.3 (RM-263.8311.191) on Linux and Blood 0.0.24. The plugin requires build 263 or newer with the language, execution and LSP modules. Other IDEs and operating systems are unverified.
+Blood and Vampiric language support for the JetBrains platform. Built and tested with RubyMine 2026.3 (RM-263.8311.191) on Linux with Blood 0.0.24 and 0.0.28. The plugin requires build 263 or newer with the language, execution, LSP, test runner and DAP modules. Other IDEs and operating systems are unverified.
 
 ## Install
 
 Install [Blood](https://github.com/anomalyco/blood) separately. Download the plugin ZIP from [GitHub Releases](https://github.com/VampiricHQ/jb-blood/releases) or [build it locally](#build-and-test). In the IDE, choose **Settings → Plugins → gear → Install Plugin from Disk** and select the ZIP. Restart the IDE and open a trusted local Blood project.
 
-The plugin looks for an absolute path in `BLOOD_EXECUTABLE`, then `~/.local/bin/blood`, then `blood` on the IDE's PATH. Set the environment before starting the IDE. Open the repository or workspace directory so sibling packages are available.
+Keep Blood Pro disabled. Both plugins register the Blood language and the `.blood` extension, so JB Blood declares them incompatible.
+
+Choose **Settings → Languages & Frameworks → Blood** to set an absolute compiler path. With the setting blank the plugin checks `BLOOD_EXECUTABLE`, `~/.local/bin/blood`, `~/.blood/bin/blood` and finally `blood` on PATH. Set environment variables before starting the IDE.
+
+Open a Blood file and select **Tools → Manage Blood Toolchains**. The dialog shows the executable, installed versions, default and manifest pin. Type a version such as `0.0.28` to install it, pin it in the enclosing workspace or standalone package, or change your user-wide default. Installation uses the official CLI and may require network access. Pinning saves the manifest as one undoable change. The IDE restarts Blood language servers after changes. If you set `BLOOD_TOOLCHAIN`, the CLI honors that override. After changing versions, review dependency updates with `blood pkg update`.
+
+## Run, test and debug
+
+Open the repository or workspace root so sibling packages are available. Run configurations use the real local project and require trust.
+
+| Task | In the IDE |
+| --- | --- |
+| Run or build | Use the gutter beside a public `fn main()`, or add **Blood** under **Run → Edit Configurations**. Set the package directory relative to the project, e.g. `.` or `app`, and optionally a qualified entry. Choose `run` for program arguments or `build` for compiler flags. |
+| Test | Use a named test's gutter or run a file, package directory, package manifest or workspace. A **Blood Tests** configuration also accepts an exact qualified test name. Seeded tests and `verify.property` inside a named test run through that test. |
+| Investigate failures | The IDE's test tree shows passes, failures, skips and output when the compiler emits its final JSON report. Navigate to a test from the tree. **Rerun Failed Tests** uses that tab's failed names, so another run cannot change the selection. |
+| Debug | Install `lldb-dap` on PATH or set `BLOOD_LLDB_DAP` to its absolute path. Set a line breakpoint and debug a Blood run configuration or choose **Tools → Debug Blood Package with LLDB**. JB Blood builds with `--dev --symbols` in a temporary directory. Inspect locals and step in the Debug window. Blood's debug info may expose limited detail for aggregate values. |
+| Measure performance | Launch public `bench_*` functions taking a mutable `std.perf.Bencher` from the gutter. Or set the Blood configuration to `bench`, supply an optional name filter and flags such as `--samples 10`. For a runtime report choose `profile`. The Run console shows compiler output. |
+
+## Interactive UI previews
+
+With the bundled **Web Browser (JCEF)** plugin and LLVM 23 `wasm-ld` on PATH, open [the switch example](test/preview.blood) in a trusted project and choose **Tools → Preview Blood UI**. Click the switch, resize the window, reset its state, or edit the file and choose **Rebuild**. A failed compile leaves the previous view running. Close the preview to release the browser and local server.
+
+The preview compiles one unsaved, standalone view in a temporary package. It expects a default-constructible `Model`, a `Msg`, and free `draw` and `on` functions with the signatures in the example. It adapts the namespace on the copy. Project helpers, custom dependencies and desktop entry points are outside this preview. It supports Blood 0.0.24 and 0.0.28 and asks before fetching the pinned UI packages if missing. The bundled [Wasm export wrapper](resources/preview/frame.blood) comes from [Blood's MIT-licensed UI preview](https://github.com/anomalyco/blood/tree/41b020de0f8213cccfbd1d538d937ca0eb4b9c1a/tools/ui-preview). The preview uses the matching `ui.web` host from the package cache and serves only the compiled module and its browser assets on a temporary loopback URL.
 
 ## Edit Blood
 
@@ -18,8 +40,16 @@ The plugin looks for an absolute path in `BLOOD_EXECUTABLE`, then `~/.local/bin/
 | Completion | Type a dot or press **Ctrl+Space**. The editor shows declarations immediately. Blood checks the receiver in the background and refines the member list, including concrete generic signatures and trait methods. Explicit completion also shows inferred local types when the bundled checker has checked the function. |
 | Inferred type | Place the caret on a binding or use, or select a whole expression. Choose **Tools → Show Inferred Blood Type** or the same action in the editor context menu. |
 | Rename | Place the caret on a declaration or use and choose **Refactor → Rename** (**Shift+F6**). Review the proposed workspace edits by file and line. **Ctrl+Z** undoes the whole rename. |
+| Find usages | Press **Alt+F7** on a workspace declaration, local binding or use. The compiler resolves references on an editor snapshot. |
+| Type hierarchy | Press **Ctrl+H** on a trait or type declaration. The index follows named implementations and derives in the same workspace. |
+| Parameters | Press **Ctrl+P** inside a call to see arguments. The popup follows the active argument and omits an implicit receiver. |
+| Extract | Select one complete value expression in a function or test, then choose **Refactor → Extract Blood Function** or **Extract Blood Variable**. Captured locals become typed function parameters. |
+| Change signature | On the name of a top-level non-generic function, choose **Refactor → Change Blood Signature**. Reorder ordinary parameters, remove unused ones, or supply a literal for a new slot, e.g. `enabled: bool = true`. The literal is inserted at direct call sites. |
+| Safe delete | Choose **Refactor → Safe Delete Blood Function** on an unused top-level function. References, entry points, annotations and external declarations block deletion. |
 | Formatting | **Code → Reformat Code** indents delimiters and normalizes common spacing. It preserves existing line breaks and literal contents. |
 | Full CLI output | **Tools → Lint Blood File** saves the active file and opens the Run window. Click a current-file location to jump to the warning. |
+
+These refactorings check a private workspace copy with the compiler, show a preview and apply the approved edits as one undoable command. For changes in argument order or count, calls with complex arguments require manual review to preserve evaluation order. Review consumers outside the declared workspace separately.
 
 Shortcuts above use the standard Linux keymap. The editor also supports line comments, paired braces and syntax highlighting inside string interpolations.
 
@@ -42,9 +72,16 @@ The optional tools below take an absolute IDE `projectPath` and a project-relati
 | `blood_callers` | `symbol` | Direct callers from `blood show --callers --kind calls` |
 | `blood_diagnostics` | None | JSON reports from check and lint |
 | `blood_type` | `offset` | Inferred type at a binding |
-| `blood_references` | `offset` | Workspace-relative `file:offset` lines including the declaration of a workspace symbol |
+| `blood_references` | `offset` | Workspace-relative `file:offset` lines including the declaration of a workspace symbol or local binding |
+| `blood_test` | Optional `filter` substring | Run package tests and return the CLI report |
+| `blood_build` | Optional qualified `entry` | Check an executable build and discard the binary |
+| `blood_run` | Optional qualified `entry` and string array `args` | Run the program and return output |
 
-Offsets count UTF-16 code units from zero with LF line endings. References use the workspace rename resolver and do not apply edits. Use the Blood CLI directly when the client lacks these tools or when you need compiler options outside this list.
+**Execution is off by default.** To allow the last three tools, enable MCP execution in **Settings → Languages & Frameworks → Blood**, or set `JB_BLOOD_MCP_EXECUTION=1` for an isolated headless server. Only enable this for trusted clients. Build tools, tests and programs can access the operating system with your user permissions. The temporary copy isolates edits and contains Blood sources, manifests, the lockfile and lint configuration. It is not a security sandbox. Execution closes stdin and limits each command to 120 seconds and 8 MiB of output.
+
+**JB-savings** tracks the six compiler queries and three execution commands by project and command within RubyMine totals. The tracker runs separately and reads logged MCP calls. It does not count ordinary editing, direct CLI commands or Bloodshot video tools as JB Blood usage. Failed calls and empty responses receive no savings credit. Estimates use analogous IDE tools in the original model. The calibrated model requires command-specific data.
+
+Offsets count UTF-16 code units from zero with LF line endings. References use the rename resolvers and do not apply edits. Use the Blood CLI directly when the client lacks these tools or when you need compiler options outside this list.
 
 ## Behavior and limits
 
@@ -80,7 +117,7 @@ Maplepreneur publishes JB Blood under the [MIT license](LICENSE). The bundled Bl
 
 ## Build and test
 
-Use Linux, Bash, zip, Python 3 and RubyMine with its bundled Java compiler and MCP Server plugin JARs. Set `IDE` to the RubyMine installation root if it differs from the default Toolbox location. The native build also uses Git, Blood 0.0.24 and a working native toolchain (tested with Clang).
+Use Linux, Bash, zip, Python 3 and RubyMine with its bundled Java compiler and MCP Server, test runner and JCEF plugin JARs. Set `IDE` to the RubyMine installation root if it differs from the default Toolbox location. The native build also uses Git, Blood 0.0.24 and a working native toolchain (tested with Clang).
 
 The first Linux x86-64 build clones [Blood v0.0.24](https://github.com/anomalyco/blood/tree/41b020de0f8213cccfbd1d538d937ca0eb4b9c1a) under `build/blood-src`, verifies the revision, and runs `native/prepare.py` on that private copy. The added hooks collect final types and `native/insight.blood` exports them through the private checker. The helper needs its own matching standard library store. Both are packaged with the upstream license and third-party notices. Allow several minutes and about 5 GiB of free space for the first build. Subsequent builds reuse `build/native` while the helper sources are unchanged.
 
@@ -96,7 +133,9 @@ Tests need Blood and a licensed RubyMine. They use a separate IDE profile, tempo
 VAMPIRIC_HOME=../vampiric-web ./test-gui.sh
 ```
 
-`./test-mcp.sh` launches a temporary, tool-restricted RubyMine MCP server on a loopback port. It checks discovery and calls all nine tools over SSE against a copy of the sample project.
+`./test-mcp.sh` launches a temporary, tool-restricted RubyMine MCP server on a loopback port. It calls the three generic IDE tools and all nine dedicated Blood tools over SSE against a copy of the sample. To also verify per-command accounting against an installed JB-savings tracker, use `JB_SAVINGS_SCRIPT=/absolute/path/to/jb_savings.rb ./test-mcp.sh`. The test replays responses into an in-memory database.
+
+For an end-to-end debugger test, set `BLOOD_LLDB_DAP` to your adapter path before running the suite. For a live Wasm test, cache the UI packages by opening the example preview, then run `JB_BLOOD_TEST_PREVIEW=1 ./test-gui.sh`. For Blood 0.0.28, set `BLOOD_EXECUTABLE` to that compiler and use `JB_BLOOD_PORTABLE=1` to skip building the optional 0.0.24 checker. The packaged plugin also uses the diagnostic fallback automatically on 0.0.28.
 
 The headless suite checks the IDE registrations, source highlighting, diagnostics, inferred types, completion, cross-package rename, preview cancellation, stale source detection, global undo and formatting. Graphical tests add a separate Sway display with Xwayland and wtype. They exercise the live language server, editor warnings changing and clearing, popup contents, insertion, typed-dot suggestions and inferred local types in the lookup and asynchronous compiler completion after a conditional expression. The optional Vampiric checks use a temporary copy of the framework sources and manifests. They expect the framework's dependencies to be cached locally.
 

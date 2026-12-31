@@ -73,7 +73,7 @@ public final class CompilerInsight implements Disposable {
                 && BloodWorkspace.includes(path.substring(path.lastIndexOf('/') + 1))) cancel();
     }
 
-    private synchronized void cancel() {
+    synchronized void cancel() {
         if (current != null) current.progress.cancel();
         current = null;
     }

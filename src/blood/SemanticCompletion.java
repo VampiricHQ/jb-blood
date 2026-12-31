@@ -62,7 +62,13 @@ public final class SemanticCompletion extends CompletionContributor implements D
 
     static List<Symbol> complete(Project project, VirtualFile file, CharSequence source, int offset,
             String compilerReceiverType, CheckedTypes checked) {
-        var t = new BloodTokens(source);
+        return candidates(project, file, new BloodTokens(source), offset, compilerReceiverType, checked).symbols();
+    }
+
+    record Candidates(List<Symbol> symbols, boolean instance) {}
+
+    static Candidates candidates(Project project, VirtualFile file, BloodTokens t, int offset,
+                                 String compilerReceiverType, CheckedTypes checked) {
         var declarations = new Declarations(t);
         String namespace = declarations.namespaceAt(offset);
         var symbols = declarations.read();
@@ -70,10 +76,10 @@ public final class SemanticCompletion extends CompletionContributor implements D
         int cut = t.at(offset);
         if (offset > 0 && (declarations.name(t.at(offset - 1)) || t.kind(t.at(offset - 1)) == Scan.NUMBER))
             cut = t.at(offset - 1);
-        var query = new Query(t, declarations, namespace, symbols);
+        var query = new Query(t, declarations, namespace, symbols, Toolchains.selected(project, file));
         if (compilerReceiverType != null && !compilerReceiverType.isBlank() && t.text(cut - 1).equals(".")) {
             // An exact answer takes priority even if the declaration index knows no members.
-            return query.compilerMembers(unborrow(compilerReceiverType), cut);
+            return new Candidates(query.compilerMembers(unborrow(compilerReceiverType), cut), true);
         }
         query.checked = checked;
         query.locals(cut);
@@ -88,6 +94,7 @@ public final class SemanticCompletion extends CompletionContributor implements D
         private CheckedTypes checked;
         private final Declarations declarations;
         private final String namespace;
+        private final String version;
         private final Map<String, List<Symbol>> owners = new HashMap<>();
         private final Map<String, List<Symbol>> implementations = new HashMap<>();
         private final Map<String, List<String>> bounds = new HashMap<>();
@@ -95,10 +102,11 @@ public final class SemanticCompletion extends CompletionContributor implements D
         private final Map<String, Symbol> locals = new LinkedHashMap<>();
         private final Set<String> libraries = new HashSet<>(Set.of("std"));
 
-        Query(BloodTokens t, Declarations declarations, String namespace, List<Symbol> symbols) {
+        Query(BloodTokens t, Declarations declarations, String namespace, List<Symbol> symbols, String version) {
             this.t = t;
             this.declarations = declarations;
             this.namespace = namespace;
+            this.version = version;
             for (var item : symbols) {
                 if (item.kind().equals("impl")) {
                     String target = qualifyType(item.receiver(), item.owner());
@@ -114,7 +122,7 @@ public final class SemanticCompletion extends CompletionContributor implements D
             if (owners.containsKey(owner)) return owners.get(owner);
             int dot = owner.indexOf('.');
             if (!libraries.contains(dot < 0 ? owner : owner.substring(0, dot))) return List.of();
-            return CompletionIndex.library(owner);
+            return CompletionIndex.library(owner, version);
         }
 
         private String qualifyType(String type, String context) {
@@ -295,7 +303,7 @@ public final class SemanticCompletion extends CompletionContributor implements D
             var result = new ArrayList<>(implementations.getOrDefault(owner(type), List.of()));
             if (type.startsWith("std.") || type.startsWith("[") || type.startsWith("(") ||
                     Scan.TYPES.contains(type) || libraries.contains(type.split("\\.", 2)[0]))
-                result.addAll(CompletionIndex.implementations(type));
+                result.addAll(CompletionIndex.implementations(type, version));
             return result;
         }
 
@@ -384,13 +392,13 @@ public final class SemanticCompletion extends CompletionContributor implements D
             }
         }
 
-        List<Symbol> suggestions(int cut) {
+        Candidates suggestions(int cut) {
             var items = new LinkedHashMap<String, Symbol>();
             if (t.text(cut - 1).equals(".")) {
                 int dot = cut - 1;
                 Value target = expression(receiverStart(dot), dot);
-                if (target.type().isEmpty()) return List.of();
-                if (target.instance()) return instanceMembers(target.type());
+                if (target.type().isEmpty()) return new Candidates(List.of(), false);
+                if (target.instance()) return new Candidates(instanceMembers(target.type()), true);
                 for (var item : owned(owner(target.type()))) {
                     if (!item.kind().equals("field")) items.putIfAbsent(item.name(), item);
                 }
@@ -402,7 +410,7 @@ public final class SemanticCompletion extends CompletionContributor implements D
                 for (var name : Scan.WORDS) items.putIfAbsent(name, new Symbol("", name, "keyword", "", "", "", false));
                 for (var name : Scan.TYPES) items.putIfAbsent(name, new Symbol("", name, "type", "", "", "", false));
             }
-            return List.copyOf(items.values());
+            return new Candidates(List.copyOf(items.values()), false);
         }
     }
 }

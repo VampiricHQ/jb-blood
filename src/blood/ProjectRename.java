@@ -100,7 +100,7 @@ final class ProjectRename {
 
     private record Check(boolean ok, List<String> diagnostics) {}
 
-    private static void check(Path root) throws IOException {
+    static void check(Path root) throws IOException {
         var cache = Files.createTempDirectory("jb-blood-check-");
         try {
             String json = BloodCli.run(root, "check", cache, ProgressManager::checkCanceled);
@@ -108,7 +108,7 @@ final class ProjectRename {
             if (report == null || !report.ok()) {
                 String reason = report == null || report.diagnostics() == null || report.diagnostics().isEmpty()
                     ? "See the project diagnostics." : report.diagnostics().getFirst().lines().findFirst().orElse("");
-                throw new IOException("The renamed workspace failed blood check. " + reason);
+                throw new IOException("The proposed workspace failed blood check. " + reason);
             }
         } catch (JsonParseException e) {
             throw new IOException("Invalid blood check output.", e);
